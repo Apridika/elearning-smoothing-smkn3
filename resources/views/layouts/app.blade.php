@@ -30,13 +30,32 @@
             
             <!-- Menu Desktop (Tersembunyi di HP) -->
             <div class="hidden md:flex items-center space-x-8 font-medium">
-                <a href="/" class="{{ request()->is('/') ? 'text-[#FF8A8A] border-b-2 border-[#FF8A8A]' : 'hover:text-[#FF8A8A]' }} transition pb-1">Home</a>
-                <a href="{{ route('materi.index') }}" class="{{ request()->routeIs('materi.*') ? 'text-[#FF8A8A] border-b-2 border-[#FF8A8A]' : 'hover:text-[#FF8A8A]' }} transition pb-1">Materi</a>
-                <a href="{{ route('video.index') }}" class="{{ request()->routeIs('video.*') ? 'text-[#FF8A8A] border-b-2 border-[#FF8A8A]' : 'hover:text-[#FF8A8A]' }} transition pb-1">Video Pembelajaran</a>
-                <a href="{{ route('kelas.index') }}"class="{{ request()->routeIs('kelas.index') ? 'text-[#FF8A8A] border-b-2 border-[#FF8A8A]' : 'hover:text-[#FF8A8A]' }} transition pb-1">Ruang Kelas</a>
-                <a href="{{ route('karya.index') }}" class="{{ request()->routeIs('karya.index') ? 'text-[#FF8A8A] border-b-2 border-[#FF8A8A]' : 'hover:text-[#FF8A8A]' }} transition pb-1">Karya Siswa</a>
-                <a href="#" class="bg-[#FF8A8A] text-white px-5 py-2 rounded-xl font-bold shadow-md hover:bg-opacity-90 transition">Login</a>
-            </div>
+    <a href="/" class="{{ request()->is('/') ? 'text-[#FF8A8A] border-b-2 border-[#FF8A8A]' : 'hover:text-[#FF8A8A]' }} transition pb-1">Home</a>
+    <a href="{{ route('materi.index') }}" class="{{ request()->routeIs('materi.*') ? 'text-[#FF8A8A] border-b-2 border-[#FF8A8A]' : 'hover:text-[#FF8A8A]' }} transition pb-1">Materi</a>
+    <a href="{{ route('video.index') }}" class="{{ request()->routeIs('video.*') ? 'text-[#FF8A8A] border-b-2 border-[#FF8A8A]' : 'hover:text-[#FF8A8A]' }} transition pb-1">Video Pembelajaran</a>
+    <a href="{{ route('kelas.index') }}" class="{{ request()->routeIs('kelas.index') ? 'text-[#FF8A8A] border-b-2 border-[#FF8A8A]' : 'hover:text-[#FF8A8A]' }} transition pb-1">Ruang Kelas</a>
+    <a href="{{ route('karya.index') }}" class="{{ request()->routeIs('karya.index') ? 'text-[#FF8A8A] border-b-2 border-[#FF8A8A]' : 'hover:text-[#FF8A8A]' }} transition pb-1">Karya Siswa</a>
+
+    @auth
+        <!-- Tampilan Saat Sudah Login -->
+        <div class="flex items-center space-x-3">
+            <span class="bg-[#FF8A8A]/20 text-[#FF8A8A] px-4 py-2 rounded-xl font-bold text-sm">
+                {{ Auth::user()->name }}
+            </span>
+            <form action="{{ route('logout') }}" method="POST" class="inline">
+                @csrf
+                <button type="submit" class="bg-red-500/10 text-red-400 hover:bg-red-500 hover:text-white px-4 py-2 rounded-xl font-bold text-sm transition">
+                    Logout
+                </button>
+            </form>
+        </div>
+    @endauth
+
+    @guest
+        <!-- Tampilan Saat Belum Login -->
+        <a href="{{ route('login') }}" class="bg-[#FF8A8A] text-white px-5 py-2 rounded-xl font-bold shadow-md hover:bg-opacity-90 transition">Login</a>
+    @endguest
+</div>
             
         </div>
 
@@ -48,7 +67,7 @@
         <a href="{{ route('video.index') }}" class="block py-2 {{ request()->routeIs('video.*') ? 'text-[#FF8A8A]' : 'text-white hover:text-[#FF8A8A]' }}">Video Pembelajaran</a>
         <a href="{{ route('kelas.index') }}"class="block py-2 {{ request()->routeIs('kelas.index') ? 'text-[#FF8A8A] ' : 'hover:text-[#FF8A8A]' }} transition pb-1">Ruang Kelas</a>
         <a href="{{ route('karya.index') }}" class="block py-2 {{ request()->routeIs('karya.index') ? 'text-[#FF8A8A]' : 'text-white hover:text-[#FF8A8A]' }}">Karya Siswa</a>
-        <a href="#" class="block text-center bg-[#FF8A8A] text-white py-2.5 rounded-xl font-bold shadow-md">Login</a>
+        <a href="{{ route('login') }}" class="block text-center bg-[#FF8A8A] text-white py-2.5 rounded-xl font-bold shadow-md">Login</a>
     </div>
 </div>
     </nav>

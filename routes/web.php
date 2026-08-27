@@ -3,6 +3,8 @@
 use App\Http\Controllers\MateriController;
 use App\Http\Controllers\VideoController;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\AuthController;
+use App\Http\Controllers\Auth\GoogleController;
 
 // Halaman Utama (Home)
 Route::get('/', function () {
@@ -32,3 +34,11 @@ Route::get('/ruang-kelas', function () {
 Route::get('/karya-siswa', function () {
     return view('karya.index');
 })->name('karya.index');
+
+// Halaman Login
+Route::get('/login', [AuthController::class, 'showLoginForm'])->name('login');
+Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+
+// Route Auth Google
+Route::get('/auth/google', [GoogleController::class, 'redirectToGoogle'])->name('google.redirect');
+Route::get('/auth/google/callback', [GoogleController::class, 'handleGoogleCallback'])->name('google.callback');
