@@ -2,9 +2,10 @@
 
 use App\Http\Controllers\MateriController;
 use App\Http\Controllers\VideoController;
-use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\ClassroomController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\Auth\GoogleController;
+use Illuminate\Support\Facades\Route;
 
 // Halaman Utama (Home)
 Route::get('/', function () {
@@ -20,22 +21,29 @@ Route::get('/materi/{id}', [MateriController::class, 'show'])->name('materi.show
 // ==========================================
 // MODUL 2: VIDEO PEMBELAJARAN
 // ==========================================
-// Menggunakan VideoController (Sesuai perbaikan workflow kemarin)
 Route::get('/video-pembelajaran', [VideoController::class, 'index'])->name('video.index');
 Route::get('/video-pembelajaran/{id}', [VideoController::class, 'show'])->name('video.show');
 
 // ==========================================
-// MODUL 3 & 4: RUANG KELAS & KARYA SISWA
+// MODUL 3: RUANG KELAS (Dynamic dengan Controller)
 // ==========================================
-Route::get('/ruang-kelas', function () {
-    return view('kelas.index');
-})->name('kelas.index');
+Route::middleware(['auth'])->group(function () {
+    Route::get('/ruang-kelas', [ClassroomController::class, 'index'])->name('kelas.index');
+    Route::post('/ruang-kelas/store', [ClassroomController::class, 'storeClassroom'])->name('kelas.store');
+    Route::post('/ruang-kelas/join', [ClassroomController::class, 'joinClassroom'])->name('kelas.join');
+    Route::post('/ruang-kelas/{classroomId}/post', [ClassroomController::class, 'storePost'])->name('post.store');
+});
 
+// ==========================================
+// MODUL 4: KARYA SISWA
+// ==========================================
 Route::get('/karya-siswa', function () {
     return view('karya.index');
 })->name('karya.index');
 
-// Halaman Login
+// ==========================================
+// AUTHENTICATION ROUTES
+// ==========================================
 Route::get('/login', [AuthController::class, 'showLoginForm'])->name('login');
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
