@@ -32,6 +32,10 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/ruang-kelas/store', [ClassroomController::class, 'storeClassroom'])->name('kelas.store');
     Route::post('/ruang-kelas/join', [ClassroomController::class, 'joinClassroom'])->name('kelas.join');
     Route::post('/ruang-kelas/{classroomId}/post', [ClassroomController::class, 'storePost'])->name('post.store');
+    Route::post('/ruang-kelas/{classroomId}/assignment', [ClassroomController::class, 'storeAssignment'])->name('assignment.store');
+    Route::post('/assignment/{assignmentId}/submit', [ClassroomController::class, 'submitAssignment'])->name('assignment.submit');
+    Route::delete('/assignment/{id}', [ClassroomController::class, 'destroyAssignment'])->name('assignment.destroy');
+    Route::post('/submissions/{id}/grade', [ClassroomController::class, 'gradeSubmission'])->name('submissions.grade');
 });
 
 // ==========================================

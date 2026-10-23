@@ -16,7 +16,7 @@ class Classroom extends Model
     {
         return $this->belongsTo(User::class, 'guru_id');
     }
-
+    
     // Relasi ke Pengumuman Forum
     public function posts()
     {
@@ -25,5 +25,9 @@ class Classroom extends Model
     public function members()
     {
         return $this->belongsToMany(User::class)->withTimestamps();
+    }
+    public function assignments()
+    {
+        return $this->hasMany(Assignment::class);
     }
 }
