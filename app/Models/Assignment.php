@@ -16,6 +16,10 @@ class Assignment extends Model
         'deadline',
     ];
 
+    protected $casts = [
+        'deadline' => 'datetime',
+    ];
+
     public function classroom()
     {
         return $this->belongsTo(Classroom::class);

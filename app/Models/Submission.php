@@ -16,11 +16,13 @@ class Submission extends Model
         'lampiran_file',
         'nilai',
         'catatan_guru',
+        'is_terlambat',
     ];
 
     // Otomatis mengubah data JSON database menjadi Array PHP dan sebaliknya
     protected $casts = [
         'lampiran_file' => 'array',
+        'is_terlambat' => 'boolean',
     ];
 
     public function user()

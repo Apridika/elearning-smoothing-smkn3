@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Controllers\Controller;
 use App\Models\Assignment;
 use App\Models\Classroom;
 use App\Models\Post;
@@ -14,6 +13,17 @@ use Illuminate\Support\Str;
 
 class ClassroomController extends Controller
 {
+    /**
+     * Ambil kelas HANYA jika milik guru yang sedang login.
+     * Kalau bukan miliknya (siswa atau guru lain), otomatis 404.
+     */
+    private function kelasMilikGuru($classroomId): Classroom
+    {
+        return Classroom::where('id', $classroomId)
+            ->where('guru_id', Auth::id())
+            ->firstOrFail();
+    }
+
     // Menampilkan Halaman Ruang Kelas
     public function index()
     {
@@ -22,7 +32,9 @@ class ClassroomController extends Controller
         // Jika Guru: ambil kelas yang dia buat.
         // Jika Siswa: ambil kelas yang dia ikuti via tabel pivot.
         if ($user->role === 'guru') {
-            $kelas = Classroom::where('guru_id', $user->id)->with(['guru', 'posts.user', 'members', 'assignments.submissions'])->first();
+            $kelas = Classroom::where('guru_id', $user->id)
+                ->with(['guru', 'posts.user', 'members', 'assignments.submissions'])
+                ->first();
         } else {
             $kelas = Classroom::whereHas('members', function ($query) use ($user) {
                 $query->where('users.id', $user->id);
@@ -32,121 +44,172 @@ class ClassroomController extends Controller
         return view('kelas.main', compact('kelas'));
     }
 
-    // Fungsi Membuat Tugas Baru (Khusus Guru)
+    // Membuat Tugas Baru (Khusus Guru pemilik kelas)
     public function storeAssignment(Request $request, $classroomId)
     {
-        $request->validate([
+        $kelas = $this->kelasMilikGuru($classroomId);
+
+        $data = $request->validate([
             'judul'     => 'required|string|max:255',
             'instruksi' => 'nullable|string',
             'deadline'  => 'nullable|date',
         ]);
 
         Assignment::create([
-            'classroom_id' => $classroomId,
-            'judul'        => $request->judul,
-            'instruksi'    => $request->instruksi,
-            'deadline'     => $request->deadline,
+            'classroom_id'      => $kelas->id,
+            'judul'             => $data['judul'],
+            'instruksi'         => $data['instruksi'] ?? null,
+            'deadline'          => $data['deadline'] ?? null,
+            'original_due_date' => $data['deadline'] ?? null, // deadline asli, patokan status terlambat
         ]);
 
         return redirect()->back()->with('success', 'Tugas kelas berhasil dibuat!');
     }
 
-    // Fungsi Mengumpulkan Tugas (Khusus Siswa)
+    // Edit / Perpanjang Tugas (Khusus Guru pemilik kelas)
+    public function updateAssignment(Request $request, $assignmentId)
+    {
+        $data = $request->validate([
+            'judul'     => 'required|string|max:255',
+            'instruksi' => 'nullable|string',
+            'deadline'  => 'nullable|date',
+        ]);
+
+        $assignment = Assignment::findOrFail($assignmentId);
+        $this->kelasMilikGuru($assignment->classroom_id);
+
+        // Apakah tugas sudah melewati deadline sebelum diedit?
+        $sudahLewat = $assignment->deadline && now()->greaterThan($assignment->deadline);
+
+        $assignment->update([
+            'judul'     => $data['judul'],
+            'instruksi' => $data['instruksi'] ?? null,
+            'deadline'  => $data['deadline'] ?? null,
+            // Dibuka ulang SETELAH lewat: batas asli dipertahankan (pengumpulan jadi terlambat).
+            // Diubah SEBELUM lewat: batas asli ikut diganti (hanya koreksi, bukan perpanjangan).
+            'original_due_date' => $sudahLewat
+                ? ($assignment->original_due_date ?? $assignment->deadline)
+                : ($data['deadline'] ?? null),
+        ]);
+
+        return redirect()->back()->with('success', 'Tugas berhasil diperbarui!');
+    }
+
+    // Mengumpulkan Tugas (Khusus Siswa anggota kelas)
     public function submitAssignment(Request $request, $assignmentId)
-{
-    $request->validate([
-        'catatan_siswa' => 'nullable|string',
-        'lampiran_file.*' => 'nullable|file|max:10240',
-        'hapus_file_satu' => 'nullable|array', // Menangkap array file yang dicentang silang
-    ]);
+    {
+        $assignment = Assignment::findOrFail($assignmentId);
 
-    $submission = Submission::where('assignment_id', $assignmentId)
-                            ->where('user_id', Auth::id())
-                            ->first();
+        // Siswa harus anggota kelas dari tugas ini
+        $kelas = Classroom::findOrFail($assignment->classroom_id);
+        abort_unless($kelas->members()->where('users.id', Auth::id())->exists(), 403);
 
-    // Ambil daftar file lama yang sudah ada sebelumnya
-    $pathFiles = $submission->lampiran_file ?? [];
+        // Ambil pengumpulan siswa ini lebih awal
+        $submission = Submission::where('assignment_id', $assignmentId)
+            ->where('user_id', Auth::id())
+            ->first();
 
-    // 1. JIKA ADA FILE LAMA YANG DICENTANG HAPUS OLEH SISWA
-    if ($request->has('hapus_file_satu')) {
-        $filesToDelete = $request->hapus_file_satu; // Array path file yang dipilih untuk dihapus
-        
-        // Filter array: simpan file yang TIDAK dicentang, hapus file yang dicentang
-        $filteredFiles = [];
-        foreach ($pathFiles as $oldFile) {
-            if (in_array($oldFile, $filesToDelete)) {
-                // Hapus file fisik secara permanen dari folder storage/app/public/
-                if (Storage::disk('public')->exists($oldFile)) {
-                    Storage::disk('public')->delete($oldFile);
+        // Kunci jika guru sudah memberi nilai (nilai 0 tetap dihitung sebagai sudah dinilai)
+        if ($submission && $submission->nilai !== null) {
+            return redirect()->back()->with('error', 'Tugas sudah dinilai oleh guru dan tidak dapat diubah lagi.');
+        }
+
+        $now = now();
+        // Tugas lama yang belum punya original_due_date memakai deadline sebagai acuan
+        $batasAsli = $assignment->original_due_date ?? $assignment->deadline;
+
+        // 1. Kunci total jika deadline (yang mungkin sudah diperpanjang) telah lewat
+        if ($assignment->deadline && $now->greaterThan($assignment->deadline)) {
+            return redirect()->back()->with('error', 'Waktu pengumpulan tugas ini telah habis dan dikunci oleh sistem.');
+        }
+
+        // 2. Terlambat jika sudah lewat deadline ASLI
+        $isTerlambat = $batasAsli && $now->greaterThan($batasAsli);
+
+        $request->validate([
+            'catatan_siswa'     => 'nullable|string',
+            'lampiran_file.*'   => 'nullable|file|max:10240',
+            'hapus_file_satu'   => 'nullable|array',
+            'hapus_file_satu.*' => 'string',
+        ]);
+
+        $sudahAda  = $submission !== null;
+        $pathFiles = $submission->lampiran_file ?? [];
+
+        // Hapus file lama yang dicentang siswa (hanya file milik submission-nya sendiri)
+        if ($request->has('hapus_file_satu')) {
+            $filesToDelete = $request->hapus_file_satu;
+
+            $filteredFiles = [];
+            foreach ($pathFiles as $oldFile) {
+                if (in_array($oldFile, $filesToDelete)) {
+                    if (Storage::disk('public')->exists($oldFile)) {
+                        Storage::disk('public')->delete($oldFile);
+                    }
+                } else {
+                    $filteredFiles[] = $oldFile;
                 }
-            } else {
-                $filteredFiles[] = $oldFile;
+            }
+            $pathFiles = array_values($filteredFiles);
+        }
+
+        // Upload file baru tambahan
+        if ($request->hasFile('lampiran_file')) {
+            foreach ($request->file('lampiran_file') as $file) {
+                $filename = time() . '_' . $file->getClientOriginalName();
+                $pathFiles[] = $file->storeAs('submissions', $filename, 'public');
             }
         }
-        $pathFiles = array_values($filteredFiles); // Perbarui array
+
+        // Simpan atau perbarui data
+        Submission::updateOrCreate(
+            [
+                'assignment_id' => $assignmentId,
+                'user_id'       => Auth::id(),
+            ],
+            [
+                'catatan_siswa' => $request->catatan_siswa,
+                'lampiran_file' => count($pathFiles) > 0 ? $pathFiles : null,
+                'is_terlambat'  => $isTerlambat,
+            ]
+        );
+
+        return redirect()->back()->with(
+            'success',
+            $sudahAda ? 'Tugas berhasil diperbarui!' : 'Tugas berhasil dikumpulkan!'
+        );
     }
 
-    // 2. JIKA SISWA MENGUPLOAD FILE BARU TAMBAHAN
-    if ($request->hasFile('lampiran_file')) {
-        foreach ($request->file('lampiran_file') as $file) {
-            // Ambil nama asli file (contoh: "Tugas Praktik Jaringan.pdf")
-            $originalName = $file->getClientOriginalName();
-            
-            // Opsional: Untuk mencegah bentrok jika ada 2 siswa mengupload nama file yang sama persis,
-            // kita bisa menambahkan angka unik di depannya (misal: "1712345678_Tugas Praktik Jaringan.pdf").
-            // Tapi kalau mau murni nama aslinya saja, gunakan baris di bawah ini:
-            $filename = time() . '_' . $originalName; // Kombinasi waktu + nama asli supaya tetap aman dari bentrok
-
-            // Simpan file ke folder public/submissions dengan nama tersebut
-            $path = $file->storeAs('submissions', $filename, 'public');
-
-            $pathFiles[] = $path;
-        }
-    }
-
-    // 3. Simpan atau perbarui data ke database
-    Submission::updateOrCreate(
-        [
-            'assignment_id' => $assignmentId,
-            'user_id'       => Auth::id(),
-        ],
-        [
-            'catatan_siswa' => $request->catatan_siswa,
-            'lampiran_file' => count($pathFiles) > 0 ? $pathFiles : null, // Jika kosong jadi null
-        ]
-    );
-
-    return redirect()->back()->with('success', 'Tugas berhasil diperbarui!');
-}
-
+    // Hapus Tugas (Khusus Guru pemilik kelas)
     public function destroyAssignment($id)
     {
         $assignment = Assignment::findOrFail($id);
+        $this->kelasMilikGuru($assignment->classroom_id);
+
         $assignment->delete();
 
         return redirect()->back()->with('success', 'Tugas berhasil dihapus!');
     }
 
-    // Fungsi Gabung Kelas via Kode (Khusus Siswa)
+    // Gabung Kelas via Kode (Khusus Siswa)
     public function joinClassroom(Request $request)
     {
+        abort_if(Auth::user()->role === 'guru', 403);
+
         $request->validate([
             'kode_kelas' => 'required|string',
         ]);
 
         $kelas = Classroom::where('kode_kelas', strtoupper($request->kode_kelas))->first();
 
-        // Cek jika kode kelas tidak ditemukan
         if (!$kelas) {
             return redirect()->back()->with('error', 'Kode kelas tidak ditemukan!');
         }
 
-        // Cek apakah siswa sudah terdaftar di kelas ini
         if ($kelas->members()->where('user_id', Auth::id())->exists()) {
             return redirect()->back()->with('error', 'Kamu sudah terdaftar di kelas ini!');
         }
 
-        // Hubungkan siswa ke kelas via tabel pivot classroom_user
         $kelas->members()->attach(Auth::id());
 
         return redirect()->back()->with('success', 'Berhasil bergabung ke kelas ' . $kelas->nama_kelas . '!');
@@ -155,6 +218,8 @@ class ClassroomController extends Controller
     // Simpan Kelas Baru (Khusus Guru)
     public function storeClassroom(Request $request)
     {
+        abort_unless(Auth::user()->role === 'guru', 403);
+
         $request->validate([
             'nama_kelas' => 'required|string|max:255',
             'deskripsi'  => 'nullable|string',
@@ -170,15 +235,17 @@ class ClassroomController extends Controller
         return redirect()->back()->with('success', 'Kelas berhasil dibuat!');
     }
 
-    // Simpan Posting Pengumuman Baru (Khusus Guru)
+    // Simpan Pengumuman Baru (Khusus Guru pemilik kelas)
     public function storePost(Request $request, $classroomId)
     {
+        $kelas = $this->kelasMilikGuru($classroomId);
+
         $request->validate([
             'konten' => 'required|string',
         ]);
 
         Post::create([
-            'classroom_id' => $classroomId,
+            'classroom_id' => $kelas->id,
             'user_id'      => Auth::id(),
             'konten'       => $request->konten,
         ]);
@@ -186,21 +253,23 @@ class ClassroomController extends Controller
         return redirect()->back()->with('success', 'Pengumuman berhasil diposting!');
     }
 
+    // Beri Nilai (Khusus Guru pemilik kelas)
     public function gradeSubmission(Request $request, $submissionId)
     {
         $request->validate([
-            'nilai' => 'required|integer|min:0|max:100',
+            'nilai'        => 'required|integer|min:0|max:100',
             'catatan_guru' => 'nullable|string',
         ]);
 
         $submission = Submission::findOrFail($submissionId);
-        
+        $assignment = Assignment::findOrFail($submission->assignment_id);
+        $this->kelasMilikGuru($assignment->classroom_id);
+
         $submission->update([
-            'nilai' => $request->nilai,
+            'nilai'        => $request->nilai,
             'catatan_guru' => $request->catatan_guru,
         ]);
 
         return redirect()->back()->with('success', 'Nilai dan catatan berhasil disimpan!');
     }
-
 }
