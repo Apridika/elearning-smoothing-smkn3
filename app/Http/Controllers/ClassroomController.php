@@ -24,23 +24,47 @@ class ClassroomController extends Controller
             ->firstOrFail();
     }
 
-    // Menampilkan Halaman Ruang Kelas
+// Menampilkan Daftar Kelas (Dashboard Multi-Kelas)
     public function index()
     {
         $user = Auth::user();
 
-        // Jika Guru: ambil kelas yang dia buat.
-        // Jika Siswa: ambil kelas yang dia ikuti via tabel pivot.
+        // Jika Guru: ambil semua kelas yang dia buat.
+        // Jika Siswa: ambil semua kelas yang dia ikuti via tabel pivot.
         if ($user->role === 'guru') {
-            $kelas = Classroom::where('guru_id', $user->id)
-                ->with(['guru', 'posts.user', 'members', 'assignments.submissions'])
-                ->first();
+            $listKelas = Classroom::where('guru_id', $user->id)
+                ->with(['guru', 'members', 'assignments'])
+                ->get(); // Mengambil banyak kelas
         } else {
-            $kelas = Classroom::whereHas('members', function ($query) use ($user) {
+            $listKelas = Classroom::whereHas('members', function ($query) use ($user) {
                 $query->where('users.id', $user->id);
-            })->with(['guru', 'posts.user', 'members', 'assignments.submissions'])->first();
+            })->with(['guru', 'members', 'assignments'])->get(); // Mengambil banyak kelas
         }
 
+        return view('kelas.index', compact('listKelas')); // Diarahkan ke halaman daftar kelas
+    }
+
+    // Menampilkan Detail Ruang Kelas Spesifik Berdasarkan ID
+    public function show($classroomId)
+    {
+        $user = Auth::user();
+
+        // Validasi akses: Pastikan guru pemilik kelas atau siswa adalah anggota kelas ini
+        if ($user->role === 'guru') {
+            $kelas = Classroom::where('id', $classroomId)
+                ->where('guru_id', $user->id)
+                ->with(['guru', 'posts.user', 'members', 'assignments.submissions'])
+                ->firstOrFail();
+        } else {
+            $kelas = Classroom::where('id', $classroomId)
+                ->whereHas('members', function ($query) use ($user) {
+                    $query->where('users.id', $user->id);
+                })
+                ->with(['guru', 'posts.user', 'members', 'assignments.submissions'])
+                ->firstOrFail();
+        }
+
+        // Tampilkan ke view ruang kelas utama (misal: kelas.main)
         return view('kelas.main', compact('kelas'));
     }
 

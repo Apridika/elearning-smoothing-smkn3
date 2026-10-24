@@ -60,14 +60,36 @@
         </div>
 
         <!-- Menu Mobile Dropdown (Dengan Animasi) -->
+<!-- Menu Mobile Dropdown (Dengan Animasi) -->
 <div id="mobile-menu" class="md:hidden bg-[#4A1250] border-b border-[#5B1963] px-6 max-h-0 overflow-hidden transition-all duration-300 ease-in-out">
     <div class="py-4 space-y-3">
         <a href="/" class="block py-2 {{ request()->is('/') ? 'text-[#FF8A8A]' : 'text-white hover:text-[#FF8A8A]' }}">Home</a>
         <a href="{{ route('materi.index') }}" class="block py-2 {{ request()->routeIs('materi.*') ? 'text-[#FF8A8A]' : 'text-white hover:text-[#FF8A8A]' }}">Materi</a>
         <a href="{{ route('video.index') }}" class="block py-2 {{ request()->routeIs('video.*') ? 'text-[#FF8A8A]' : 'text-white hover:text-[#FF8A8A]' }}">Video Pembelajaran</a>
-        <a href="{{ route('kelas.index') }}"class="block py-2 {{ request()->routeIs('kelas.index') ? 'text-[#FF8A8A] ' : 'hover:text-[#FF8A8A]' }} transition pb-1">Ruang Kelas</a>
+        <a href="{{ route('kelas.index') }}" class="block py-2 {{ request()->routeIs('kelas.*') ? 'text-[#FF8A8A]' : 'text-white hover:text-[#FF8A8A]' }}">Ruang Kelas</a>
         <a href="{{ route('karya.index') }}" class="block py-2 {{ request()->routeIs('karya.index') ? 'text-[#FF8A8A]' : 'text-white hover:text-[#FF8A8A]' }}">Karya Siswa</a>
-        <a href="{{ route('login') }}" class="block text-center bg-[#FF8A8A] text-white py-2.5 rounded-xl font-bold shadow-md">Login</a>
+
+        <div class="pt-2 border-t border-[#5B1963]">
+            @auth
+                <!-- Tampilan Mobile Saat Sudah Login -->
+                <div class="space-y-2">
+                    <div class="bg-[#FF8A8A]/20 text-[#FF8A8A] px-4 py-2 rounded-xl font-bold text-sm text-center">
+                        {{ Auth::user()->name }}
+                    </div>
+                    <form action="{{ route('logout') }}" method="POST" class="w-full">
+                        @csrf
+                        <button type="submit" class="w-full bg-red-500/20 text-red-300 hover:bg-red-500 hover:text-white py-2.5 rounded-xl font-bold text-sm transition text-center">
+                            Logout
+                        </button>
+                    </form>
+                </div>
+            @endauth
+
+            @guest
+                <!-- Tampilan Mobile Saat Belum Login -->
+                <a href="{{ route('login') }}" class="block text-center bg-[#FF8A8A] text-white py-2.5 rounded-xl font-bold shadow-md">Login</a>
+            @endguest
+        </div>
     </div>
 </div>
     </nav>

@@ -29,6 +29,7 @@ Route::get('/video-pembelajaran/{id}', [VideoController::class, 'show'])->name('
 // ==========================================
 Route::middleware(['auth'])->group(function () {
     Route::get('/ruang-kelas', [ClassroomController::class, 'index'])->name('kelas.index');
+    Route::get('/ruang-kelas/{id}', [ClassroomController::class, 'show'])->name('kelas.show'); // <--- TAMBAHKAN DISINI
     Route::post('/ruang-kelas/store', [ClassroomController::class, 'storeClassroom'])->name('kelas.store');
     Route::post('/ruang-kelas/join', [ClassroomController::class, 'joinClassroom'])->name('kelas.join');
     Route::post('/ruang-kelas/{classroomId}/post', [ClassroomController::class, 'storePost'])->name('post.store');
