@@ -66,7 +66,7 @@
                 Program Keahlian Tata Kecantikan Kulit dan Rambut
             </span>
             <h1 class="text-4xl md:text-5xl font-black text-[#5B1963] tracking-tight mt-6 leading-tight">
-                E-Learning Pelurusan Rambut <br class="hidden md:inline">SMKN 3 Blitar
+                Pelurusan Rambut <br class="hidden md:inline">SMKN 3 Blitar
             </h1>
             <p class="text-slate-600 mt-4 text-base md:text-lg leading-relaxed">
                 Platform pembelajaran digital khusus untuk pendalaman teknik Hair Smoothing dan Rebounding secara teoretis, visual, dan interaktif.
