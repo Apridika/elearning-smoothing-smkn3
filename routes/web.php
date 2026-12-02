@@ -38,6 +38,7 @@ Route::middleware(['auth'])->group(function () {
     Route::put('/assignment/{assignmentId}', [ClassroomController::class, 'updateAssignment'])->name('assignment.update');
     Route::delete('/assignment/{id}', [ClassroomController::class, 'destroyAssignment'])->name('assignment.destroy');
     Route::post('/submissions/{id}/grade', [ClassroomController::class, 'gradeSubmission'])->name('submissions.grade');
+    Route::post('/postingan/{postId}/comment', [ClassroomController::class, 'storeComment'])->name('comment.store');
 });
 
 // ==========================================

@@ -6,6 +6,7 @@ use App\Models\Assignment;
 use App\Models\Classroom;
 use App\Models\Post;
 use App\Models\Submission;
+use App\Models\Comment;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
@@ -53,14 +54,14 @@ class ClassroomController extends Controller
         if ($user->role === 'guru') {
             $kelas = Classroom::where('id', $classroomId)
                 ->where('guru_id', $user->id)
-                ->with(['guru', 'posts.user', 'members', 'assignments.submissions'])
+                ->with(['guru', 'posts.user', 'posts.comments.user', 'members', 'assignments.submissions'])
                 ->firstOrFail();
         } else {
             $kelas = Classroom::where('id', $classroomId)
                 ->whereHas('members', function ($query) use ($user) {
                     $query->where('users.id', $user->id);
                 })
-                ->with(['guru', 'posts.user', 'members', 'assignments.submissions'])
+                ->with(['guru', 'posts.user', 'posts.comments.user', 'members', 'assignments.submissions'])
                 ->firstOrFail();
         }
 
@@ -295,5 +296,30 @@ class ClassroomController extends Controller
         ]);
 
         return redirect()->back()->with('success', 'Nilai dan catatan berhasil disimpan!');
+    }
+
+    // Komentar / Balasan pada Postingan Forum (Siswa anggota kelas atau Guru pemilik kelas)
+    public function storeComment(Request $request, $postId)
+    {
+        $post = Post::with('classroom')->findOrFail($postId);
+        $kelas = $post->classroom;
+        $userId = Auth::id();
+
+        $isGuruPemilik = $kelas && $kelas->guru_id === $userId;
+        $isAnggotaKelas = $kelas && $kelas->members()->where('users.id', $userId)->exists();
+
+        abort_unless($isGuruPemilik || $isAnggotaKelas, 403);
+
+        $data = $request->validate([
+            'konten' => 'required|string|max:2000',
+        ]);
+
+        Comment::create([
+            'post_id' => $post->id,
+            'user_id' => $userId,
+            'konten'  => $data['konten'],
+        ]);
+
+        return redirect()->back()->with('success', 'Balasan berhasil dikirim!');
     }
 }

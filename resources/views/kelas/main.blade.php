@@ -144,18 +144,52 @@
         @endauth
 
         <!-- DAFTAR POSTINGAN FORUM -->
-        @forelse($kelas->posts as $post)
-        <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 flex items-start space-x-4">
-            <div
-                class="bg-[#5B1963] text-white w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm flex-shrink-0 uppercase">
-                {{ substr($post->user->name ?? 'G', 0, 1) }}
-            </div>
-            <div class="flex-grow">
-                <div class="flex justify-between items-center">
-                    <span class="font-bold text-slate-800 block">{{ $post->user->name ?? 'Pengguna' }}</span>
-                    <span class="text-xs text-slate-400">{{ $post->created_at->diffForHumans() }}</span>
+@forelse($kelas->posts as $post)
+        <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 space-y-4">
+            <div class="flex items-start space-x-4">
+                <div
+                    class="bg-[#5B1963] text-white w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm flex-shrink-0 uppercase">
+                    {{ substr($post->user->name ?? 'G', 0, 1) }}
                 </div>
-                <p class="text-slate-600 mt-3 text-sm leading-relaxed whitespace-pre-line">{{ $post->konten }}</p>
+                <div class="flex-grow">
+                    <div class="flex justify-between items-center">
+                        <span class="font-bold text-slate-800 block">{{ $post->user->name ?? 'Pengguna' }}</span>
+                        <span class="text-xs text-slate-400">{{ $post->created_at->diffForHumans() }}</span>
+                    </div>
+                    <p class="text-slate-600 mt-3 text-sm leading-relaxed whitespace-pre-line">{{ $post->konten }}</p>
+                </div>
+            </div>
+
+            <!-- DAFTAR KOMENTAR & FORM BALASAN -->
+            <div class="pt-4 border-t border-slate-100 pl-0 sm:pl-14 space-y-3">
+                @if($post->comments && $post->comments->count() > 0)
+                <div class="space-y-2.5">
+                    @foreach($post->comments as $comment)
+                    <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-100 text-xs">
+                        <div class="flex justify-between items-center gap-2">
+                            <div class="flex items-center gap-2">
+                                <span class="font-bold text-slate-800">{{ $comment->user->name ?? 'Pengguna' }}</span>
+                                @if(($comment->user->role ?? '') === 'guru')
+                                <span class="bg-[#5B1963]/10 text-[#5B1963] text-[10px] font-bold px-2 py-0.5 rounded-md">Guru</span>
+                                @endif
+                            </div>
+                            <span class="text-[11px] text-slate-400">{{ $comment->created_at->diffForHumans() }}</span>
+                        </div>
+                        <p class="text-slate-600 mt-1.5 leading-relaxed whitespace-pre-line">{{ $comment->konten }}</p>
+                    </div>
+                    @endforeach
+                </div>
+                @endif
+
+                <form action="{{ route('comment.store', $post->id) }}" method="POST" class="flex items-start gap-2">
+                    @csrf
+                    <input type="text" name="konten" placeholder="Tulis balasan atau komentar..." required
+                        class="flex-1 px-3.5 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-[#5B1963]">
+                    <button type="submit"
+                        class="bg-[#5B1963] text-white px-4 py-2 rounded-xl text-xs font-bold hover:bg-opacity-90 transition flex-shrink-0">
+                        Balas
+                    </button>
+                </form>
             </div>
         </div>
         @empty

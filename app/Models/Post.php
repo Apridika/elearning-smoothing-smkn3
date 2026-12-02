@@ -22,4 +22,11 @@ class Post extends Model
     {
         return $this->belongsTo(Classroom::class);
     }
+
+    // Relasi ke Komentar / Balasan Forum
+    public function comments()
+    {
+        return $this->hasMany(Comment::class)->oldest();
+    }
+    
 }
